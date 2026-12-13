@@ -993,11 +993,6 @@ export default function Roster() {
           </p>
         </div>
       </section>
-
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Frontend preview. Roster changes are temporary and publishing does not
-        notify employees.
-      </p>
     </div>
   );
 }
