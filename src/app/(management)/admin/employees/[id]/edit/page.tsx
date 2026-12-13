@@ -1,22 +1,36 @@
+import { Suspense } from "react";
+
 import type { Metadata } from "next";
 
 import EmployeeForm from "@/features/employees/employee-form";
 
 export const metadata: Metadata = {
   title: "Edit Employee",
-  description: "Update employee profile information.",
+  description: "Update employee information.",
 };
 
-type EditEmployeePageProps = {
+type PageProps = {
   params: Promise<{
     id: string;
   }>;
 };
 
-export default async function EditEmployeePage({
-  params,
-}: EditEmployeePageProps) {
+async function EditEmployeeContent({ params }: PageProps) {
   const { id } = await params;
 
   return <EmployeeForm employeeId={id} />;
+}
+
+export default function EditEmployeePage({ params }: PageProps) {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-6 text-sm text-muted-foreground">
+          Loading employee information...
+        </div>
+      }
+    >
+      <EditEmployeeContent params={params} />
+    </Suspense>
+  );
 }
