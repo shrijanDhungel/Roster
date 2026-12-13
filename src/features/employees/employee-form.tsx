@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-
 import {
   ArrowLeft,
   ArrowRight,
@@ -37,7 +36,7 @@ import {
 } from "./employee-utils";
 
 import { saveEmployee, useEmployees } from "./employee-store";
-import { employeeSteps } from "./employee-fields.";
+import { EmployeeField, employeeSteps } from "./employee-fields.";
 
 type EmployeeFormProps = {
   employeeId?: string;
