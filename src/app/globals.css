@@ -1,26 +1,346 @@
 @import "tailwindcss";
 
+/* =========================================
+   ROASTERLY DESIGN SYSTEM
+========================================= */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Radius */
+  --radius: 0.625rem;
+
+  /* Main surfaces */
+  --background: #f8fafc;
+  --foreground: #0f172a;
+
+  /* Cards */
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+
+  /* Popovers */
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+
+  /* Primary */
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+
+  /* Secondary */
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0b1f3f;
+
+  /* Muted */
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+
+  /* Accent */
+  --accent: #eff6ff;
+  --accent-foreground: #1d4ed8;
+
+  /* Destructive */
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+
+  /* Borders and inputs */
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #2563eb;
+
+  /* Brand */
+  --brand: #0b1f3f;
+  --brand-foreground: #ffffff;
+
+  /* Status colours */
+  --success: #16a34a;
+  --success-foreground: #ffffff;
+  --success-soft: #dcfce7;
+  --success-text: #166534;
+
+  --warning: #d97706;
+  --warning-foreground: #ffffff;
+  --warning-soft: #fef3c7;
+  --warning-text: #92400e;
+
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --danger-text: #991b1b;
+
+  --info: #0284c7;
+  --info-soft: #e0f2fe;
+  --info-text: #075985;
+
+  /* Dashboard charts */
+  --chart-1: #2563eb;
+  --chart-2: #16a34a;
+  --chart-3: #d97706;
+  --chart-4: #7c3aed;
+  --chart-5: #0891b2;
+
+  /* Admin sidebar */
+  --sidebar: #0b1f3f;
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1b365d;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #233b5c;
+  --sidebar-ring: #60a5fa;
 }
+
+/* =========================================
+   DARK THEME
+========================================= */
+
+.dark {
+  --background: #0b1120;
+  --foreground: #f1f5f9;
+
+  --card: #111c30;
+  --card-foreground: #f1f5f9;
+
+  --popover: #111c30;
+  --popover-foreground: #f1f5f9;
+
+  --primary: #60a5fa;
+  --primary-foreground: #0b1120;
+
+  --secondary: #1e293b;
+  --secondary-foreground: #f1f5f9;
+
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+
+  --accent: #172d4d;
+  --accent-foreground: #93c5fd;
+
+  --destructive: #f87171;
+  --destructive-foreground: #0b1120;
+
+  --border: #263449;
+  --input: #334155;
+  --ring: #60a5fa;
+
+  --brand: #0b1f3f;
+  --brand-foreground: #ffffff;
+
+  --success: #4ade80;
+  --success-foreground: #052e16;
+  --success-soft: #143323;
+  --success-text: #86efac;
+
+  --warning: #fbbf24;
+  --warning-foreground: #422006;
+  --warning-soft: #422f13;
+  --warning-text: #fde68a;
+
+  --danger: #f87171;
+  --danger-soft: #451a1a;
+  --danger-text: #fca5a5;
+
+  --info: #38bdf8;
+  --info-soft: #102e42;
+  --info-text: #7dd3fc;
+
+  --chart-1: #60a5fa;
+  --chart-2: #4ade80;
+  --chart-3: #fbbf24;
+  --chart-4: #a78bfa;
+  --chart-5: #22d3ee;
+
+  --sidebar: #081426;
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #172d4d;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #23344d;
+  --sidebar-ring: #60a5fa;
+}
+
+/* =========================================
+   TAILWIND V4 THEME CONFIGURATION
+========================================= */
 
 @theme inline {
+  /* Fonts */
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-geist-mono);
+
+  /* Radius */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* Main surfaces */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+
+  /* Cards */
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+
+  /* Popovers */
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  /* Primary */
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  /* Secondary */
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  /* Muted */
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  /* Accent */
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  /* Destructive */
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  /* Borders and inputs */
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Brand */
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+
+  /* Success */
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-success-text: var(--success-text);
+
+  /* Warning */
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-text: var(--warning-text);
+
+  /* Danger */
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-text: var(--danger-text);
+
+  /* Info */
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-text: var(--info-text);
+
+  /* Charts */
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Sidebar */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* =========================================
+   GLOBAL BASE STYLING
+========================================= */
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    min-height: 100%;
+  }
+
+  body {
+    @apply min-h-screen bg-background font-sans text-foreground antialiased;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    background: #bfdbfe;
+    color: #0b1f3f;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* =========================================
+   REUSABLE COMPONENT STYLES
+========================================= */
+
+@layer components {
+  .page-container {
+    @apply mx-auto w-full max-w-screen-2xl p-4 md:p-6 lg:p-8;
+  }
+
+  .page-header {
+    @apply mb-6 flex flex-col gap-4 sm:flex-row
+    sm:items-center sm:justify-between;
+  }
+
+  .page-title {
+    @apply text-2xl font-semibold tracking-tight md:text-3xl;
+  }
+
+  .page-description {
+    @apply mt-1 text-sm text-muted-foreground;
+  }
+
+  .section-title {
+    @apply text-lg font-semibold tracking-tight;
+  }
+
+  .surface-card {
+    @apply rounded-xl border border-border bg-card
+    text-card-foreground shadow-sm;
+  }
+
+  .status-success {
+    @apply inline-flex items-center rounded-md
+    bg-success-soft px-2.5 py-1 text-xs
+    font-medium text-success-text;
+  }
+
+  .status-warning {
+    @apply inline-flex items-center rounded-md
+    bg-warning-soft px-2.5 py-1 text-xs
+    font-medium text-warning-text;
+  }
+
+  .status-danger {
+    @apply inline-flex items-center rounded-md
+    bg-danger-soft px-2.5 py-1 text-xs
+    font-medium text-danger-text;
+  }
+
+  .status-info {
+    @apply inline-flex items-center rounded-md
+    bg-info-soft px-2.5 py-1 text-xs
+    font-medium text-info-text;
+  }
 }
