@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 
 import {
   CalendarCheck,
@@ -60,6 +61,7 @@ const navigation: NavigationGroup[] = [
         title: "Employees",
         href: "/admin/employees",
         icon: UsersRound,
+        ready: true,
       },
       {
         title: "Onboarding",
@@ -156,7 +158,11 @@ interface AdminSidebarProps {
   onNavigate?: () => void;
 }
 
-export default function AdminSidebar({
+// =========================================
+// SIDEBAR CONTENT
+// =========================================
+
+function AdminSidebarContent({
   collapsed = false,
   onNavigate,
 }: AdminSidebarProps) {
@@ -291,5 +297,23 @@ export default function AdminSidebar({
         </Link>
       </div>
     </aside>
+  );
+}
+
+// =========================================
+// SIDEBAR WRAPPER WITH SUSPENSE
+// =========================================
+
+export default function AdminSidebar(props: AdminSidebarProps) {
+  return (
+    <Suspense
+      fallback={
+        <aside className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+          <div className="h-18 shrink-0 border-b border-sidebar-border px-5" />
+        </aside>
+      }
+    >
+      <AdminSidebarContent {...props} />
+    </Suspense>
   );
 }

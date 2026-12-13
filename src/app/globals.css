@@ -344,3 +344,283 @@
     font-medium text-info-text;
   }
 }
+
+/* =========================================
+   ROASTERLY FULLCALENDAR
+========================================= */
+
+.roasterly-calendar {
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--card);
+  --fc-neutral-bg-color: var(--muted);
+  --fc-neutral-text-color: var(--muted-foreground);
+  --fc-today-bg-color: color-mix(in srgb, var(--primary) 5%, transparent);
+
+  --fc-button-text-color: var(--foreground);
+  --fc-button-bg-color: var(--card);
+  --fc-button-border-color: var(--border);
+
+  --fc-button-hover-bg-color: var(--muted);
+  --fc-button-hover-border-color: var(--border);
+
+  --fc-button-active-bg-color: var(--primary);
+  --fc-button-active-border-color: var(--primary);
+
+  --fc-now-indicator-color: #ef4444;
+
+  font-size: 13px;
+}
+
+/* =========================================
+   CALENDAR TOOLBAR
+========================================= */
+
+.roasterly-calendar .fc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.roasterly-calendar .fc-toolbar.fc-header-toolbar {
+  margin-bottom: 20px;
+}
+
+.roasterly-calendar .fc-toolbar-chunk {
+  display: flex;
+  align-items: center;
+}
+
+.roasterly-calendar .fc-toolbar-title {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--foreground);
+}
+
+/* =========================================
+   CALENDAR BUTTONS
+========================================= */
+
+.roasterly-calendar .fc .fc-button {
+  height: 34px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+  text-transform: none;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.roasterly-calendar .fc .fc-button-primary {
+  color: var(--foreground);
+  background: var(--card);
+  border-color: var(--border);
+}
+
+.roasterly-calendar .fc .fc-button-primary:hover {
+  background: var(--muted);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+.roasterly-calendar .fc .fc-button-primary:not(:disabled).fc-button-active,
+.roasterly-calendar .fc .fc-button-primary:not(:disabled):active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.roasterly-calendar .fc .fc-button-primary:focus {
+  box-shadow: none;
+}
+
+.roasterly-calendar .fc .fc-button-primary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.roasterly-calendar .fc .fc-button:disabled {
+  opacity: 0.45;
+}
+
+/* Button group */
+
+.roasterly-calendar .fc .fc-button-group {
+  gap: 3px;
+}
+
+.roasterly-calendar .fc .fc-button-group > .fc-button {
+  margin-left: 0;
+  border-radius: 7px;
+}
+
+/* =========================================
+   CALENDAR GRID
+========================================= */
+
+.roasterly-calendar .fc-scrollgrid {
+  border-radius: 9px;
+}
+
+.roasterly-calendar .fc-col-header-cell {
+  background: var(--muted);
+}
+
+.roasterly-calendar .fc-col-header-cell-cushion {
+  padding: 12px 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* Month view date numbers */
+
+.roasterly-calendar .fc-daygrid-day-number {
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+/* Calendar cells */
+
+.roasterly-calendar .fc-daygrid-day-frame {
+  min-height: 85px;
+}
+
+.roasterly-calendar .fc-daygrid-day-frame:hover {
+  cursor: pointer;
+}
+
+/* Today */
+
+.roasterly-calendar .fc-day-today .fc-daygrid-day-number {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* Other month dates */
+
+.roasterly-calendar .fc-day-other .fc-daygrid-day-number {
+  color: var(--muted-foreground);
+  opacity: 0.5;
+}
+
+/* =========================================
+   WEEKLY TIME GRID
+========================================= */
+
+.roasterly-calendar .fc-timegrid-slot {
+  height: 36px;
+}
+
+.roasterly-calendar .fc-timegrid-slot-label-cushion {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  padding: 5px;
+}
+
+.roasterly-calendar .fc-timegrid-slot-lane:hover {
+  cursor: pointer;
+}
+
+/* =========================================
+   SHIFT EVENTS
+========================================= */
+
+.roasterly-calendar .fc-event {
+  border-radius: 5px;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.roasterly-calendar .fc-daygrid-event {
+  margin: 3px 5px;
+  padding: 4px 6px;
+}
+
+.roasterly-calendar .fc-event-title {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.roasterly-calendar .fc-event-time {
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.roasterly-calendar .fc-timegrid-event {
+  padding: 3px;
+}
+
+.roasterly-calendar .fc-event-main {
+  overflow: hidden;
+}
+
+/* =========================================
+   MORE EVENTS
+========================================= */
+
+.roasterly-calendar .fc-daygrid-more-link {
+  padding: 3px 5px;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--primary);
+}
+
+/* =========================================
+   EVENT POPOVER
+========================================= */
+
+.roasterly-calendar .fc-popover {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+}
+
+.roasterly-calendar .fc-popover-header {
+  background: var(--muted);
+  padding: 10px 12px;
+}
+
+/* =========================================
+   DRAG PREVIEW
+========================================= */
+
+.fc-event-mirror {
+  opacity: 0.85;
+  border-radius: 7px;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.12);
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 768px) {
+  .roasterly-calendar .fc-toolbar {
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .roasterly-calendar .fc-toolbar-title {
+    font-size: 15px;
+  }
+
+  .roasterly-calendar .fc .fc-button {
+    height: 32px;
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+
+  .roasterly-calendar .fc-daygrid-day-number {
+    font-size: 11px;
+    padding: 5px;
+  }
+}

@@ -28,3 +28,5 @@ export type ShiftFormData = {
 };
 
 export type RosterFilter = "All" | "Draft" | "Published" | "Open";
+
+export type RosterView = "week" | "month";

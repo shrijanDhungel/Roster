@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 
 import {
   Bell,
@@ -11,7 +12,6 @@ import {
   Menu,
   LogOut,
   UserRound,
-  Building2,
 } from "lucide-react";
 
 interface AdminHeaderProps {
@@ -21,13 +21,14 @@ interface AdminHeaderProps {
   onToggleMobile: () => void;
 }
 
-export default function AdminHeader({
+function AdminHeaderContent({
   collapsed,
   mobileOpen,
   onToggleSidebar,
   onToggleMobile,
 }: AdminHeaderProps) {
   const pathname = usePathname();
+
   const segments = pathname.split("/").filter(Boolean);
   const currentPage = segments[segments.length - 1] || "dashboard";
 
@@ -133,7 +134,6 @@ export default function AdminHeader({
 
             <div className="hidden text-left md:block">
               <p className="text-sm font-semibold">Administrator</p>
-
               <p className="text-[11px] text-muted-foreground">System Admin</p>
             </div>
 
@@ -162,5 +162,21 @@ export default function AdminHeader({
         </details>
       </div>
     </header>
+  );
+}
+
+export default function AdminHeader(props: AdminHeaderProps) {
+  return (
+    <Suspense
+      fallback={
+        <header className="sticky top-0 z-30 flex h-18 shrink-0 items-center justify-between border-b border-border bg-card px-4 sm:px-6">
+          <span className="text-sm font-medium text-muted-foreground">
+            Workspace
+          </span>
+        </header>
+      }
+    >
+      <AdminHeaderContent {...props} />
+    </Suspense>
   );
 }

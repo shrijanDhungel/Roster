@@ -1,4 +1,4 @@
-import type { Shift } from "./roster-types";
+import { Shift } from "./roster-types";
 
 // Get today's date using the browser's local calendar.
 export function getToday(): string {
@@ -140,4 +140,34 @@ export function isValidDate(date: string): boolean {
 // Validate a shift time.
 export function isValidTime(time: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+}
+
+// Get the first day of a calendar month.
+export function getMonthStart(date: string): string {
+  return `${date.slice(0, 7)}-01`;
+}
+
+// Navigate to the first day of another calendar month.
+export function addMonths(date: string, amount: number): string {
+  const result = new Date(`${getMonthStart(date)}T00:00:00Z`);
+
+  result.setUTCMonth(result.getUTCMonth() + amount);
+
+  return result.toISOString().slice(0, 10);
+}
+
+// Generate every calendar day within a month.
+export function getMonthDays(date: string): string[] {
+  const monthStart = getMonthStart(date);
+
+  const current = new Date(`${monthStart}T00:00:00Z`);
+
+  const year = current.getUTCFullYear();
+  const month = current.getUTCMonth();
+
+  const totalDays = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
+  return Array.from({ length: totalDays }, (_, index) =>
+    addDays(monthStart, index),
+  );
 }

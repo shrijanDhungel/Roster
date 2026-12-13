@@ -1,71 +1,80 @@
 "use client";
 
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  Plus,
-  Search,
-  Send,
-  UserPlus,
-  UsersRound,
-  Clock3,
-  CheckCircle2,
-  X,
-} from "lucide-react";
+import FullCalendar from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/daygrid";
+import timeGridPlugin from "@fullcalendar/timegrid";
+import interactionPlugin from "@fullcalendar/interaction";
+
+import type { DatesSetArg, EventInput } from "@fullcalendar/core";
+
+import { Plus, Send, CheckCircle2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+
+import { useEmployees } from "@/features/employees/employee-store";
+import { getEmployeeName } from "@/features/employees/employee-utils";
+
+import EmployeePanel from "./employee-panel";
+import ShiftForm from "./shift-form";
+
+import type { RosterEmployee, Shift, ShiftFormData } from "./roster-types";
 
 import {
-  getToday,
   addDays,
-  getWeekStart,
-  getWeekDays,
-  formatDate,
-  formatMinutes,
-  getWorkingMinutes,
   getShiftDuration,
   hasShiftConflict,
   isOvernight,
   isValidDate,
   isValidTime,
 } from "./roster-utils";
-import RosterStats from "./roster-stats";
-import ShiftForm from "./shift-form";
-import {
-  RosterEmployee,
-  RosterFilter,
-  Shift,
-  ShiftFormData,
-} from "./roster-types";
+import { useRosterShifts } from "./roster-store";
+
+// =========================================
+// TYPES
+// =========================================
 
 type Editor = {
   id: string | null;
   values: ShiftFormData;
 };
 
-// Keep the current calendar date consistent during hydration.
-function subscribeToToday(callback: () => void) {
-  const timer = window.setInterval(callback, 60000);
+type CalendarPeriod = {
+  start: string;
+  end: string;
+  type: "week" | "month";
+};
 
-  return () => window.clearInterval(timer);
+// =========================================
+// CONSTANTS
+// =========================================
+
+const calendarPlugins = [dayGridPlugin, timeGridPlugin, interactionPlugin];
+
+// =========================================
+// HELPER FUNCTIONS
+// =========================================
+
+function toDateString(date: Date): string {
+  const year = date.getFullYear();
+
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
 }
 
-function getServerToday() {
-  return "";
-}
-
-// Generate an empty shift form.
-function createEmptyForm(date = "", employeeId = ""): ShiftFormData {
+function createEmptyForm(
+  employeeId = "",
+  date = "",
+  startTime = "",
+): ShiftFormData {
   return {
     employeeId,
     date,
-    startTime: "",
+    startTime,
     endTime: "",
     breakMinutes: "",
     workplace: "",
@@ -73,159 +82,215 @@ function createEmptyForm(date = "", employeeId = ""): ShiftFormData {
   };
 }
 
-// Display employee initials.
-function getInitials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join("");
+function getDroppedTime(dateStr: string, allDay: boolean): string {
+  return allDay ? "" : dateStr.slice(11, 16);
 }
 
+// =========================================
+// MAIN ROSTER COMPONENT
+// =========================================
+
 export default function Roster() {
-  // No predefined employees or shifts.
-  const [employees, setEmployees] = useState<RosterEmployee[]>([]);
+  const calendarRef = useRef<FullCalendar>(null);
 
-  const [shifts, setShifts] = useState<Shift[]>([]);
+  const shiftFormRef = useRef<HTMLDivElement>(null);
 
-  // Calendar navigation
-  const today = useSyncExternalStore(
-    subscribeToToday,
-    getToday,
-    getServerToday,
-  );
+  // =========================================
+  // EMPLOYEE MANAGEMENT INTEGRATION
+  // =========================================
 
-  const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
+  const employeeRecords = useEmployees();
 
-  // Search and filters
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<RosterFilter>("All");
+  // All employee records for historical shifts.
 
-  // Shift editor
+  const employees: RosterEmployee[] = employeeRecords.map((employee) => ({
+    id: employee.id,
+    name: getEmployeeName(employee),
+  }));
+
+  // Only active employees are available
+  // for new shift assignments.
+
+  const schedulableEmployees: RosterEmployee[] = employeeRecords
+    .filter((employee) => employee.employmentStatus === "Active")
+    .map((employee) => ({
+      id: employee.id,
+      name: getEmployeeName(employee),
+    }));
+
+  useEffect(() => {
+    console.log("Total employees:", employeeRecords.length);
+
+    console.log(
+      "Employment statuses:",
+      employeeRecords.map((employee) => employee.employmentStatus),
+    );
+
+    console.log("Schedulable employees:", schedulableEmployees.length);
+  }, [employeeRecords, schedulableEmployees]);
+
+  // =========================================
+  // SHARED SHIFT STATE
+  // =========================================
+
+  const [shifts, setShifts] = useRosterShifts();
+
+  // =========================================
+  // CALENDAR STATE
+  // =========================================
+
+  const [period, setPeriod] = useState<CalendarPeriod | null>(null);
+
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
+
+  // =========================================
+  // SHIFT EDITOR STATE
+  // =========================================
+
   const [editor, setEditor] = useState<Editor | null>(null);
 
-  // Temporary employee setup
-  const [employeeFormOpen, setEmployeeFormOpen] = useState(false);
-
-  const [employeeName, setEmployeeName] = useState("");
-  const [employeeError, setEmployeeError] = useState("");
-
-  // Feedback
   const [notice, setNotice] = useState("");
 
-  const weekStart = selectedWeek || (today ? getWeekStart(today) : "");
-
-  if (!weekStart) {
-    return (
-      <div className="p-6 text-sm text-muted-foreground">Loading roster...</div>
-    );
-  }
-
-  const weekDays = getWeekDays(weekStart);
-  const weekEnd = weekDays[6];
-
-  const weekShifts = shifts.filter(
-    (shift) => shift.date >= weekStart && shift.date <= weekEnd,
-  );
-
-  const draftCount = weekShifts.filter(
-    (shift) => shift.status === "Draft",
-  ).length;
-
-  const query = search.trim().toLowerCase();
-
-  const visibleEmployees = employees.filter((employee) =>
-    employee.name.toLowerCase().includes(query),
-  );
-
-  const visibleShifts = weekShifts.filter((shift) => {
-    if (filter === "All") {
-      return true;
-    }
-
-    if (filter === "Open") {
-      return !shift.employeeId;
-    }
-
-    return shift.status === filter;
-  });
-
-  const showOpenRow = !query || "open shifts".includes(query);
+  const editorOpen = Boolean(editor);
 
   const editingShift = shifts.find((shift) => shift.id === editor?.id);
 
-  // Navigate between weeks.
-  function navigateWeek(amount: number) {
-    setSelectedWeek(addDays(weekStart, amount * 7));
-    setNotice("");
+  // Ensure the selected employee is still active.
+
+  const activeSelectedEmployeeId = schedulableEmployees.some(
+    (employee) => employee.id === selectedEmployeeId,
+  )
+    ? selectedEmployeeId
+    : "";
+
+  // Retain an inactive employee in the edit form
+  // when viewing an existing assigned shift.
+  // Saving requires reassignment or an open shift.
+
+  const previousEmployee = employees.find(
+    (employee) => employee.id === editingShift?.employeeId,
+  );
+
+  const formEmployees =
+    previousEmployee &&
+    !schedulableEmployees.some(
+      (employee) => employee.id === previousEmployee.id,
+    )
+      ? [
+          ...schedulableEmployees,
+          {
+            ...previousEmployee,
+            name: `${previousEmployee.name} (Not active)`,
+          },
+        ]
+      : schedulableEmployees;
+
+  // =========================================
+  // SCROLL TO SHIFT FORM
+  // =========================================
+
+  useEffect(() => {
+    if (editor) {
+      shiftFormRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }
+  }, [editor]);
+
+  // =========================================
+  // SELECTED CALENDAR PERIOD
+  // =========================================
+
+  const periodShifts = period
+    ? shifts.filter(
+        (shift) => shift.date >= period.start && shift.date < period.end,
+      )
+    : [];
+
+  const draftCount = periodShifts.filter(
+    (shift) => shift.status === "Draft",
+  ).length;
+
+  // =========================================
+  // CALENDAR NAVIGATION
+  // =========================================
+
+  function handleDatesSet(info: DatesSetArg) {
+    const nextPeriod: CalendarPeriod = {
+      start: toDateString(info.view.currentStart),
+
+      end: toDateString(info.view.currentEnd),
+
+      type: info.view.type === "dayGridMonth" ? "month" : "week",
+    };
+
+    setPeriod((previous) => {
+      if (
+        previous?.start === nextPeriod.start &&
+        previous?.end === nextPeriod.end &&
+        previous?.type === nextPeriod.type
+      ) {
+        return previous;
+      }
+
+      return nextPeriod;
+    });
   }
 
-  function navigateToday() {
-    setSelectedWeek(null);
-    setNotice("");
-  }
+  // =========================================
+  // SELECT EMPLOYEE
+  // =========================================
 
-  // Open employee creation form.
-  function openEmployeeForm() {
-    setEmployeeName("");
-    setEmployeeError("");
-    setEmployeeFormOpen(true);
-  }
-
-  // Add a temporary roster employee.
-  function handleAddEmployee(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const name = employeeName.trim();
-
-    if (!name) {
-      setEmployeeError("Employee name is required.");
+  function handleSelectEmployee(id: string) {
+    if (editorOpen) {
       return;
     }
 
-    const duplicate = employees.some(
-      (employee) => employee.name.toLowerCase() === name.toLowerCase(),
-    );
-
-    if (duplicate) {
-      setEmployeeError(
-        "This name already exists in the roster preview. Use a distinguishable name.",
-      );
+    if (id && !schedulableEmployees.some((employee) => employee.id === id)) {
       return;
     }
 
-    setEmployees((previous) => [
-      ...previous,
-      {
-        id: crypto.randomUUID(),
-        name,
-      },
-    ]);
-
-    setEmployeeName("");
-    setEmployeeFormOpen(false);
-    setEmployeeError("");
-    setSearch("");
-    setFilter("All");
-
-    setNotice("Employee added to the roster preview.");
+    setSelectedEmployeeId(id);
   }
 
-  // Open create shift form.
-  function openCreateShift(date = "", employeeId = "") {
+  // =========================================
+  // CREATE SHIFT
+  // =========================================
+
+  function openCreateShift(employeeId = "", date = "", startTime = "") {
+    if (editorOpen) {
+      return;
+    }
+
+    if (
+      employeeId &&
+      !schedulableEmployees.some((employee) => employee.id === employeeId)
+    ) {
+      return;
+    }
+
     setEditor({
       id: null,
-      values: createEmptyForm(date, employeeId),
+
+      values: createEmptyForm(employeeId, date, startTime),
     });
 
     setNotice("");
   }
 
-  // Open edit shift form.
+  // =========================================
+  // EDIT SHIFT
+  // =========================================
+
   function openEditShift(shift: Shift) {
+    if (editorOpen) {
+      return;
+    }
+
     setEditor({
       id: shift.id,
+
       values: {
         employeeId: shift.employeeId || "",
         date: shift.date,
@@ -240,32 +305,100 @@ export default function Roster() {
     setNotice("");
   }
 
-  // Create or update a shift.
+  // =========================================
+  // CLOSE SHIFT EDITOR
+  // =========================================
+
+  function closeEditor() {
+    setEditor(null);
+  }
+
+  // =========================================
+  // EMPLOYEE ELIGIBILITY VALIDATION
+  // =========================================
+
+  function validateEmployeeAssignment(
+    employeeId: string | null,
+    date: string,
+    startTime: string,
+    endTime: string,
+  ): string | null {
+    // Open shifts do not require an employee.
+
+    if (!employeeId) {
+      return null;
+    }
+
+    const employee = employeeRecords.find((item) => item.id === employeeId);
+
+    if (!employee) {
+      return "The selected employee does not exist.";
+    }
+
+    if (employee.employmentStatus !== "Active") {
+      return "Only active employees can receive shifts.";
+    }
+
+    if (employee.startDate && date < employee.startDate) {
+      return "The shift date is before the employee's employment start date.";
+    }
+
+    // Check whether work continues into the
+    // following calendar day.
+
+    const finalWorkingDate =
+      endTime < startTime && endTime !== "00:00" ? addDays(date, 1) : date;
+
+    if (employee.endDate && finalWorkingDate > employee.endDate) {
+      return "The shift extends beyond the employee's employment end date.";
+    }
+
+    return null;
+  }
+
+  // =========================================
+  // SAVE SHIFT
+  // =========================================
+
   function handleSaveShift(values: ShiftFormData): string | null {
     if (!editor) {
       return "No shift editor is open.";
     }
 
+    // Validate shift date.
+
     if (!isValidDate(values.date)) {
       return "Please select a valid shift date.";
     }
+
+    // Validate shift times.
 
     if (!isValidTime(values.startTime) || !isValidTime(values.endTime)) {
       return "Please enter valid start and end times.";
     }
 
-    if (
-      values.employeeId &&
-      !employees.some((employee) => employee.id === values.employeeId)
-    ) {
-      return "The selected employee does not exist.";
-    }
+    // Calculate shift duration.
 
     const duration = getShiftDuration(values.startTime, values.endTime);
 
     if (duration <= 0) {
       return "Start time and end time cannot be identical.";
     }
+
+    // Validate employee assignment.
+
+    const assignmentError = validateEmployeeAssignment(
+      values.employeeId || null,
+      values.date,
+      values.startTime,
+      values.endTime,
+    );
+
+    if (assignmentError) {
+      return assignmentError;
+    }
+
+    // Validate unpaid break.
 
     const breakMinutes = Number(values.breakMinutes || 0);
 
@@ -277,22 +410,35 @@ export default function Roster() {
       return "Break duration must be shorter than the shift.";
     }
 
+    // Prepare the shift record.
+
     const newShift: Shift = {
       id: editor.id || crypto.randomUUID(),
+
       employeeId: values.employeeId || null,
+
       date: values.date,
+
       startTime: values.startTime,
+
       endTime: values.endTime,
+
       breakMinutes,
+
       workplace: values.workplace.trim(),
+
       notes: values.notes.trim(),
+
       status: "Draft",
     };
 
-    // Check all shifts, including adjacent weeks.
+    // Check overlapping employee shifts.
+
     if (hasShiftConflict(newShift, shifts)) {
       return "This employee already has an overlapping shift.";
     }
+
+    // Update existing shift.
 
     if (editor.id) {
       setShifts((previous) =>
@@ -301,20 +447,28 @@ export default function Roster() {
 
       setNotice("Shift updated and saved as draft.");
     } else {
+      // Create a new shift.
+
       setShifts((previous) => [...previous, newShift]);
 
       setNotice("Shift created successfully.");
     }
 
-    setSelectedWeek(getWeekStart(newShift.date));
-    setSearch("");
-    setFilter("All");
-    setEditor(null);
+    // Navigate to the scheduled date.
+
+    calendarRef.current?.getApi().gotoDate(newShift.date);
+
+    setSelectedEmployeeId("");
+
+    closeEditor();
 
     return null;
   }
 
-  // Delete draft shift.
+  // =========================================
+  // DELETE SHIFT
+  // =========================================
+
   function handleDeleteShift() {
     if (!editingShift || editingShift.status !== "Draft") {
       return;
@@ -332,18 +486,50 @@ export default function Roster() {
       previous.filter((shift) => shift.id !== editingShift.id),
     );
 
-    setEditor(null);
+    closeEditor();
+
     setNotice("Draft shift deleted.");
   }
 
-  // Publish all draft shifts in the selected week.
+  // =========================================
+  // PUBLISH ROSTER
+  // =========================================
+
   function handlePublishRoster() {
-    if (draftCount === 0) {
+    if (!period || draftCount === 0 || editorOpen) {
       return;
     }
 
+    // Revalidate employee eligibility before
+    // publishing any draft shifts.
+
+    const draftShifts = periodShifts.filter(
+      (shift) => shift.status === "Draft",
+    );
+
+    for (const shift of draftShifts) {
+      const error = validateEmployeeAssignment(
+        shift.employeeId,
+        shift.date,
+        shift.startTime,
+        shift.endTime,
+      );
+
+      if (error) {
+        const employee = employees.find((item) => item.id === shift.employeeId);
+
+        setNotice(
+          `Unable to publish ${
+            employee?.name || "employee"
+          }'s shift on ${shift.date}. ${error}`,
+        );
+
+        return;
+      }
+    }
+
     const confirmed = window.confirm(
-      `Publish ${draftCount} draft shift(s) for the selected week?`,
+      `Publish ${draftCount} draft shift(s) for the selected ${period.type}?`,
     );
 
     if (!confirmed) {
@@ -352,189 +538,142 @@ export default function Roster() {
 
     setShifts((previous) =>
       previous.map((shift) =>
-        shift.date >= weekStart &&
-        shift.date <= weekEnd &&
+        shift.date >= period.start &&
+        shift.date < period.end &&
         shift.status === "Draft"
-          ? { ...shift, status: "Published" }
+          ? {
+              ...shift,
+              status: "Published",
+            }
           : shift,
       ),
     );
 
-    setFilter("All");
-
-    setNotice(`${draftCount} shift(s) published.`);
+    setNotice(`${draftCount} shift(s) published in the frontend preview.`);
   }
 
-  // Copy previous week's roster into an empty week.
-  function handleCopyPreviousWeek() {
-    if (weekShifts.length > 0) {
-      setNotice("Copying is available only when the selected week is empty.");
+  // =========================================
+  // CONVERT SHIFTS INTO CALENDAR EVENTS
+  // =========================================
 
-      return;
-    }
-
-    const previousWeekStart = addDays(weekStart, -7);
-    const previousWeekEnd = addDays(weekStart, -1);
-
-    const previousShifts = shifts.filter(
-      (shift) =>
-        shift.date >= previousWeekStart && shift.date <= previousWeekEnd,
+  const calendarEvents: EventInput[] = shifts.map((shift) => {
+    const employee = employees.find(
+      (employee) => employee.id === shift.employeeId,
     );
 
-    if (previousShifts.length === 0) {
-      setNotice("There are no shifts in the previous week to copy.");
+    const employeeName = shift.employeeId
+      ? employee?.name || "Unknown employee"
+      : "Open shift";
 
-      return;
+    // Handle overnight shifts.
+
+    const endDate = isOvernight(shift) ? addDays(shift.date, 1) : shift.date;
+
+    // Draft colours.
+
+    let backgroundColor = "#DBEAFE";
+    let borderColor = "#93C5FD";
+    let textColor = "#1D4ED8";
+
+    // Published colours.
+
+    if (shift.status === "Published") {
+      backgroundColor = "#DCFCE7";
+      borderColor = "#86EFAC";
+      textColor = "#166534";
     }
 
-    const copiedShifts: Shift[] = [];
-    let skipped = 0;
+    // Open shift colours.
 
-    for (const shift of previousShifts) {
-      const candidate: Shift = {
-        ...shift,
-        id: crypto.randomUUID(),
-        date: addDays(shift.date, 7),
-        status: "Draft",
-      };
-
-      if (hasShiftConflict(candidate, [...shifts, ...copiedShifts])) {
-        skipped++;
-        continue;
-      }
-
-      copiedShifts.push(candidate);
+    if (!shift.employeeId) {
+      backgroundColor = "#FEF3C7";
+      borderColor = "#FCD34D";
+      textColor = "#92400E";
     }
 
-    setShifts((previous) => [...previous, ...copiedShifts]);
+    return {
+      id: shift.id,
 
-    setSearch("");
-    setFilter("All");
+      title: employeeName,
 
-    setNotice(
-      `${copiedShifts.length} shift(s) copied as drafts.${
-        skipped > 0 ? ` ${skipped} conflicting shift(s) skipped.` : ""
-      }`,
-    );
-  }
+      start: `${shift.date}T${shift.startTime}:00`,
 
-  // Calendar cell renderer.
-  function renderCell(date: string, employeeId: string | null) {
-    const cellShifts = visibleShifts
-      .filter((shift) => shift.date === date && shift.employeeId === employeeId)
-      .sort((first, second) => first.startTime.localeCompare(second.startTime));
+      end: `${endDate}T${shift.endTime}:00`,
 
-    const employeeName =
-      employees.find((employee) => employee.id === employeeId)?.name ||
-      "open shifts";
+      allDay: false,
 
-    return (
-      <td
-        key={date}
-        className="min-h-28 border-b border-r border-border p-2 align-top"
-      >
-        <div className="min-h-24 space-y-2">
-          {cellShifts.map((shift) => (
-            <button
-              key={shift.id}
-              type="button"
-              disabled={Boolean(editor)}
-              onClick={() => openEditShift(shift)}
-              aria-label={`Edit ${employeeName} shift, ${date}, ${shift.startTime} to ${shift.endTime}`}
-              className={`w-full rounded-lg border p-2.5 text-left transition-colors hover:brightness-95 disabled:opacity-60 ${
-                !shift.employeeId
-                  ? "border-warning/20 bg-warning-soft text-warning-text"
-                  : shift.status === "Published"
-                    ? "border-success/20 bg-success-soft text-success-text"
-                    : "border-primary/20 bg-primary/10 text-primary"
-              }`}
-            >
-              <p className="text-xs font-semibold">
-                {shift.startTime} – {shift.endTime}
-                {isOvernight(shift) && (
-                  <span className="ml-1 text-[10px]">+1</span>
-                )}
-              </p>
+      backgroundColor,
 
-              <p className="mt-1 text-[11px]">
-                {formatMinutes(getWorkingMinutes(shift))}
-              </p>
+      borderColor,
 
-              {shift.workplace && (
-                <p
-                  className="mt-1 truncate text-[10px]"
-                  title={shift.workplace}
-                >
-                  {shift.workplace}
-                </p>
-              )}
+      textColor,
 
-              <p className="mt-2 text-[10px] font-medium">{shift.status}</p>
-            </button>
-          ))}
+      extendedProps: {
+        employeeId: shift.employeeId,
+        workplace: shift.workplace,
+        status: shift.status,
+        notes: shift.notes,
+        breakMinutes: shift.breakMinutes,
+      },
+    };
+  });
 
-          {/* Add shift to this cell */}
-          <button
-            type="button"
-            disabled={Boolean(editor)}
-            onClick={() => openCreateShift(date, employeeId || "")}
-            aria-label={`Add shift for ${employeeName} on ${date}`}
-            className="flex h-9 w-full items-center justify-center rounded-lg border border-dashed border-border text-muted-foreground transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary disabled:opacity-40"
-          >
-            <Plus className="size-4" />
-          </button>
-        </div>
-      </td>
-    );
-  }
+  // =========================================
+  // MAIN INTERFACE
+  // =========================================
 
   return (
-    <div className="space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="w-full min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
       {/* =========================================
           PAGE HEADER
       ========================================= */}
 
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-2">
+        <div>
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
             Rostering
           </h1>
 
-          <p className="text-sm text-muted-foreground">
-            Plan, manage and publish your workforce schedules.
+          <p className="mt-2 text-sm text-muted-foreground">
+            Manage and schedule your workforce.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleCopyPreviousWeek}
-            disabled={Boolean(editor) || weekShifts.length > 0}
-          >
-            <Copy className="size-4" />
-            Copy previous week
-          </Button>
+        {/* Header actions */}
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Add shift */}
 
           <Button
             type="button"
+            variant="outline"
+            disabled={editorOpen}
+            onClick={() => openCreateShift(activeSelectedEmployeeId)}
+          >
+            <Plus className="size-4" />
+            Add shift
+          </Button>
+
+          {/* Publish roster */}
+
+          <Button
+            type="button"
+            disabled={editorOpen || !period || draftCount === 0}
             onClick={handlePublishRoster}
-            disabled={Boolean(editor) || draftCount === 0}
           >
             <Send className="size-4" />
             Publish roster
+            {draftCount > 0 && (
+              <span className="rounded-md bg-white/20 px-1.5 py-0.5 text-xs">
+                {draftCount}
+              </span>
+            )}
           </Button>
         </div>
       </div>
 
       {/* =========================================
-          ROSTER STATISTICS
-      ========================================= */}
-
-      <RosterStats shifts={weekShifts} />
-
-      {/* =========================================
-          FEEDBACK
+          FEEDBACK MESSAGE
       ========================================= */}
 
       {notice && (
@@ -542,7 +681,9 @@ export default function Roster() {
           role="status"
           className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 text-sm"
         >
-          <CheckCircle2 className="size-5 shrink-0 text-primary" />
+          {!notice.startsWith("Unable") && (
+            <CheckCircle2 className="size-5 shrink-0 text-primary" />
+          )}
 
           <span>{notice}</span>
 
@@ -558,441 +699,265 @@ export default function Roster() {
       )}
 
       {/* =========================================
-          EMPLOYEE CREATION — TEMPORARY
-      ========================================= */}
-
-      {employeeFormOpen && (
-        <section className="surface-card p-5">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="font-semibold">Add employee to roster</h2>
-
-              <p className="mt-1 text-xs text-muted-foreground">
-                Temporary employee setup for the roster preview.
-              </p>
-            </div>
-
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label="Close employee form"
-              onClick={() => setEmployeeFormOpen(false)}
-            >
-              <X className="size-4" />
-            </Button>
-          </div>
-
-          <form onSubmit={handleAddEmployee} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="rosterEmployeeName">Employee name</Label>
-
-              <Input
-                id="rosterEmployeeName"
-                placeholder="Enter employee name"
-                value={employeeName}
-                onChange={(event) => {
-                  setEmployeeName(event.target.value);
-                  setEmployeeError("");
-                }}
-                maxLength={100}
-                required
-                className="h-10"
-              />
-            </div>
-
-            {employeeError && (
-              <p role="alert" className="text-sm text-destructive">
-                {employeeError}
-              </p>
-            )}
-
-            <div className="flex justify-end gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setEmployeeFormOpen(false)}
-              >
-                Cancel
-              </Button>
-
-              <Button type="submit">
-                <UserPlus className="size-4" />
-                Add employee
-              </Button>
-            </div>
-          </form>
-        </section>
-      )}
-
-      {/* =========================================
-          SHIFT FORM
+          SHIFT CREATION AND EDITING
       ========================================= */}
 
       {editor && (
-        <ShiftForm
-          employees={employees}
-          initialValues={editor.values}
-          editing={Boolean(editor.id)}
-          status={editingShift?.status}
-          onSave={handleSaveShift}
-          onCancel={() => setEditor(null)}
-          onDelete={handleDeleteShift}
-        />
+        <div ref={shiftFormRef}>
+          <ShiftForm
+            key={editor.id || "new-shift"}
+            employees={formEmployees}
+            initialValues={editor.values}
+            editing={Boolean(editor.id)}
+            status={editingShift?.status}
+            onSave={handleSaveShift}
+            onCancel={closeEditor}
+            onDelete={handleDeleteShift}
+          />
+        </div>
       )}
 
       {/* =========================================
-          WEEKLY CALENDAR
+          CALENDAR AND EMPLOYEE PANEL
       ========================================= */}
 
-      <section className="surface-card min-w-0 overflow-hidden">
-        {/* Calendar toolbar */}
-        <div className="space-y-4 border-b border-border p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            {/* Week navigation */}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => navigateWeek(-1)}
-                disabled={Boolean(editor)}
-                aria-label="Previous week"
-              >
-                <ChevronLeft className="size-4" />
-              </Button>
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_260px]">
+        {/* =========================================
+            FULLCALENDAR
+        ========================================= */}
 
-              <div className="flex items-center gap-2 px-1">
-                <CalendarDays className="size-4 text-muted-foreground" />
+        <section className="surface-card order-2 min-w-0 overflow-hidden xl:order-1">
+          <div className="roasterly-calendar overflow-x-auto p-3 sm:p-5">
+            <div
+              className={
+                period?.type === "week" ? "min-w-[600px]" : "min-w-[420px]"
+              }
+            >
+              <FullCalendar
+                ref={calendarRef}
+                // =================================
+                // CALENDAR PLUGINS
+                // =================================
 
-                <span className="text-sm font-semibold">
-                  {formatDate(weekStart, {
-                    day: "numeric",
-                    month: "short",
-                  })}
-                  {" – "}
-                  {formatDate(weekEnd, {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </span>
-              </div>
+                plugins={calendarPlugins}
+                initialView="dayGridMonth"
+                locale="en-au"
+                firstDay={1}
+                timeZone="local"
+                // =================================
+                // CALENDAR TOOLBAR
+                // =================================
 
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => navigateWeek(1)}
-                disabled={Boolean(editor)}
-                aria-label="Next week"
-              >
-                <ChevronRight className="size-4" />
-              </Button>
+                headerToolbar={{
+                  left: "prev,next today",
+                  center: "title",
+                  right: "timeGridWeek,dayGridMonth",
+                }}
+                buttonText={{
+                  today: "Today",
+                  week: "Week",
+                  month: "Month",
+                }}
+                // =================================
+                // CALENDAR LAYOUT
+                // =================================
 
-              <Button
-                type="button"
-                variant="outline"
-                onClick={navigateToday}
-                disabled={Boolean(editor)}
-              >
-                Today
-              </Button>
-            </div>
+                height={680}
+                expandRows={true}
+                handleWindowResize={true}
+                fixedWeekCount={false}
+                showNonCurrentDates={false}
+                // =================================
+                // WEEKLY TIME GRID
+                // =================================
 
-            {/* Toolbar actions */}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={openEmployeeForm}
-                disabled={employeeFormOpen || Boolean(editor)}
-              >
-                <UserPlus className="size-4" />
-                Add employee
-              </Button>
+                allDaySlot={false}
+                slotDuration="00:30:00"
+                slotLabelInterval="01:00"
+                slotMinTime="00:00:00"
+                slotMaxTime="24:00:00"
+                scrollTime="08:00:00"
+                nowIndicator={true}
+                // =================================
+                // TIME FORMATTING
+                // =================================
 
-              <Button
-                type="button"
-                onClick={() => openCreateShift()}
-                disabled={Boolean(editor)}
-              >
-                <Plus className="size-4" />
-                Add shift
-              </Button>
-            </div>
-          </div>
+                slotLabelFormat={{
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+                }}
+                eventTimeFormat={{
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+                }}
+                // =================================
+                // CALENDAR EVENTS
+                // =================================
 
-          {/* Search and filters */}
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="relative w-full sm:max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                events={calendarEvents}
+                eventDisplay="block"
+                dayMaxEvents={3}
+                nextDayThreshold="00:00:00"
+                // =================================
+                // EXTERNAL DRAG AND DROP
+                // =================================
 
-              <Input
-                aria-label="Search employees"
-                placeholder="Search employees..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className="h-10 pl-10"
+                droppable={!editorOpen}
+                dropAccept={'[data-roster-employee="true"]'}
+                editable={false}
+                selectable={false}
+                // =================================
+                // CALENDAR PERIOD CHANGE
+                // =================================
+
+                datesSet={handleDatesSet}
+                // =================================
+                // CLICK CALENDAR DATE
+                // =================================
+
+                dateClick={(info) => {
+                  if (editorOpen) {
+                    return;
+                  }
+
+                  openCreateShift(
+                    activeSelectedEmployeeId,
+
+                    info.dateStr.slice(0, 10),
+
+                    getDroppedTime(info.dateStr, info.allDay),
+                  );
+                }}
+                // =================================
+                // DROP EMPLOYEE INTO CALENDAR
+                // =================================
+
+                drop={(info) => {
+                  if (editorOpen) {
+                    return;
+                  }
+
+                  const employeeId = info.draggedEl.dataset.employeeId;
+
+                  if (!employeeId) {
+                    return;
+                  }
+
+                  const employeeExists = schedulableEmployees.some(
+                    (employee) => employee.id === employeeId,
+                  );
+
+                  if (!employeeExists) {
+                    return;
+                  }
+
+                  const date = info.dateStr.slice(0, 10);
+
+                  const startTime = getDroppedTime(info.dateStr, info.allDay);
+
+                  openCreateShift(employeeId, date, startTime);
+                }}
+                // =================================
+                // CLICK EXISTING SHIFT
+                // =================================
+
+                eventClick={(info) => {
+                  if (editorOpen) {
+                    return;
+                  }
+
+                  const shift = shifts.find(
+                    (shift) => shift.id === info.event.id,
+                  );
+
+                  if (shift) {
+                    openEditShift(shift);
+                  }
+                }}
+                // =================================
+                // EVENT HOVER INFORMATION
+                // =================================
+
+                eventDidMount={(info) => {
+                  const status = info.event.extendedProps.status;
+
+                  const workplace = info.event.extendedProps.workplace;
+
+                  info.el.title = [info.event.title, status, workplace]
+                    .filter(Boolean)
+                    .join(" · ");
+                }}
               />
             </div>
-
-            <select
-              aria-label="Filter shifts"
-              value={filter}
-              onChange={(event) =>
-                setFilter(event.target.value as RosterFilter)
-              }
-              className="h-10 rounded-lg border border-input bg-card px-3 text-sm sm:w-44"
-            >
-              <option value="All">All shifts</option>
-              <option value="Draft">Draft shifts</option>
-              <option value="Published">Published shifts</option>
-              <option value="Open">Open shifts</option>
-            </select>
-
-            {(search || filter !== "All") && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setSearch("");
-                  setFilter("All");
-                }}
-                className="h-10"
-              >
-                <X className="size-4" />
-                Clear filters
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* =========================================
-            ROSTER GRID
-        ========================================= */}
-
-        <div className="overflow-x-auto">
-          <table
-            aria-label="Weekly employee roster"
-            className="w-full min-w-[1200px] table-fixed border-collapse text-left"
-          >
-            <colgroup>
-              <col className="w-48" />
-
-              {weekDays.map((date) => (
-                <col key={date} />
-              ))}
-            </colgroup>
-
-            <thead>
-              <tr>
-                {/* Employee column */}
-                <th
-                  scope="col"
-                  className="sticky left-0 z-10 border-b border-r border-border bg-card px-4 py-4"
-                >
-                  <p className="text-sm font-semibold">Employees</p>
-
-                  <p className="mt-1 text-xs font-normal text-muted-foreground">
-                    {employees.length} employees
-                  </p>
-                </th>
-
-                {/* Calendar day columns */}
-                {weekDays.map((date, index) => {
-                  const currentDay = date === today;
-
-                  return (
-                    <th
-                      key={date}
-                      scope="col"
-                      className={`border-b border-r border-border px-3 py-4 text-center ${
-                        currentDay
-                          ? "bg-primary/5"
-                          : index >= 5
-                            ? "bg-muted/50"
-                            : "bg-card"
-                      }`}
-                    >
-                      <p className="text-xs font-medium text-muted-foreground">
-                        {formatDate(date, {
-                          weekday: "short",
-                        })}
-                      </p>
-
-                      <div
-                        className={`mx-auto mt-2 flex size-9 items-center justify-center rounded-full text-lg font-semibold ${
-                          currentDay
-                            ? "bg-primary text-primary-foreground"
-                            : "text-foreground"
-                        }`}
-                      >
-                        {formatDate(date, {
-                          day: "numeric",
-                        })}
-                      </div>
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-
-            <tbody>
-              {/* Open shift row */}
-              {showOpenRow && (
-                <tr>
-                  <th
-                    scope="row"
-                    className="sticky left-0 z-10 border-b border-r border-border bg-card p-4 align-top"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning-soft text-warning-text">
-                        <UsersRound className="size-4" />
-                      </div>
-
-                      <div>
-                        <p className="text-sm font-semibold">Open shifts</p>
-
-                        <p className="mt-1 text-xs font-normal text-muted-foreground">
-                          Unassigned
-                        </p>
-                      </div>
-                    </div>
-                  </th>
-
-                  {weekDays.map((date) => renderCell(date, null))}
-                </tr>
-              )}
-
-              {/* Employee rows */}
-              {filter !== "Open" &&
-                visibleEmployees.map((employee) => {
-                  const employeeMinutes = weekShifts
-                    .filter((shift) => shift.employeeId === employee.id)
-                    .reduce(
-                      (total, shift) => total + getWorkingMinutes(shift),
-                      0,
-                    );
-
-                  return (
-                    <tr key={employee.id}>
-                      <th
-                        scope="row"
-                        className="sticky left-0 z-10 border-b border-r border-border bg-card p-4 align-top"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                            {getInitials(employee.name)}
-                          </div>
-
-                          <div className="min-w-0">
-                            <p
-                              title={employee.name}
-                              className="truncate text-sm font-semibold"
-                            >
-                              {employee.name}
-                            </p>
-
-                            <p className="mt-1 flex items-center gap-1 text-xs font-normal text-muted-foreground">
-                              <Clock3 className="size-3" />
-
-                              {formatMinutes(employeeMinutes)}
-                            </p>
-                          </div>
-                        </div>
-                      </th>
-
-                      {weekDays.map((date) => renderCell(date, employee.id))}
-                    </tr>
-                  );
-                })}
-
-              {/* Empty employee state */}
-              {employees.length === 0 && filter !== "Open" && (
-                <tr>
-                  <td colSpan={8}>
-                    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-                      <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                        <UsersRound className="size-8" strokeWidth={1.5} />
-                      </div>
-
-                      <h3 className="font-semibold">No employees added yet</h3>
-
-                      <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                        Add employees to begin assigning shifts and creating
-                        your workforce schedule.
-                      </p>
-
-                      <Button
-                        type="button"
-                        onClick={openEmployeeForm}
-                        disabled={employeeFormOpen || Boolean(editor)}
-                        className="mt-5"
-                      >
-                        <UserPlus className="size-4" />
-                        Add employee
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              )}
-
-              {/* No matching employees */}
-              {employees.length > 0 &&
-                visibleEmployees.length === 0 &&
-                filter !== "Open" && (
-                  <tr>
-                    <td
-                      colSpan={8}
-                      className="p-12 text-center text-sm text-muted-foreground"
-                    >
-                      No matching employees found.
-                    </td>
-                  </tr>
-                )}
-
-              {filter === "Open" && !showOpenRow && (
-                <tr>
-                  <td
-                    colSpan={8}
-                    className="p-12 text-center text-sm text-muted-foreground"
-                  >
-                    Clear your employee search to view open shifts.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* =========================================
-            CALENDAR LEGEND
-        ========================================= */}
-
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border p-4 sm:p-5">
-          <div className="flex flex-wrap items-center gap-5">
-            <div className="flex items-center gap-2">
-              <span className="size-3 rounded-sm border border-primary/20 bg-primary/10" />
-
-              <span className="text-xs text-muted-foreground">Draft</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="size-3 rounded-sm border border-success/20 bg-success-soft" />
-
-              <span className="text-xs text-muted-foreground">Published</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="size-3 rounded-sm border border-warning/20 bg-warning-soft" />
-
-              <span className="text-xs text-muted-foreground">Open shift</span>
-            </div>
           </div>
 
-          <p className="text-xs text-muted-foreground">
-            {weekShifts.length} shifts this week
-          </p>
+          {/* =========================================
+              CALENDAR FOOTER
+          ========================================= */}
+
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border px-4 py-4 sm:px-5">
+            {/* Calendar legend */}
+
+            <div className="flex flex-wrap items-center gap-4">
+              {/* Draft shift */}
+
+              <div className="flex items-center gap-2">
+                <span className="size-3 rounded-sm border border-blue-300 bg-blue-100" />
+
+                <span className="text-xs text-muted-foreground">Draft</span>
+              </div>
+
+              {/* Published shift */}
+
+              <div className="flex items-center gap-2">
+                <span className="size-3 rounded-sm border border-green-300 bg-green-100" />
+
+                <span className="text-xs text-muted-foreground">Published</span>
+              </div>
+
+              {/* Open shift */}
+
+              <div className="flex items-center gap-2">
+                <span className="size-3 rounded-sm border border-amber-300 bg-amber-100" />
+
+                <span className="text-xs text-muted-foreground">
+                  Open shift
+                </span>
+              </div>
+            </div>
+
+            {/* Period summary */}
+
+            <p className="text-xs text-muted-foreground">
+              {periodShifts.length} shifts
+              {" · "}
+              {draftCount} drafts
+            </p>
+          </div>
+        </section>
+
+        {/* =========================================
+            EMPLOYEE PANEL
+        ========================================= */}
+
+        <div className="order-1 min-w-0 xl:order-2">
+          <EmployeePanel
+            employees={schedulableEmployees}
+            selectedEmployeeId={activeSelectedEmployeeId}
+            disabled={editorOpen}
+            onSelectEmployee={handleSelectEmployee}
+          />
         </div>
-      </section>
+      </div>
+
+      {/* Frontend preview information */}
+
+      <p className="text-xs text-muted-foreground">
+        Frontend preview. Roster changes are temporary and publishing does not
+        notify employees.
+      </p>
     </div>
   );
 }
